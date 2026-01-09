@@ -1,0 +1,229 @@
+<div class="relative w-full h-[439px] overflow-hidden">
+    <div class="absolute inset-0 bg-[#B39DDB] opacity-70 z-10"></div>
+
+    <!-- Slideshow images -->
+    <div id="slideshow" class="w-full h-full">
+        <img src="{{ url_for('static', filename='images/svg/slide1.svg') }}" alt="Image" class="w-full h-full object-cover slideshow-image">
+        <img src="{{ url_for('static', filename='images/svg/slide2.svg') }}" alt="Image" class="w-full h-full object-cover slideshow-image hidden">
+        <img src="{{ url_for('static', filename='images/svg/slide3.svg') }}" alt="Image" class="w-full h-full object-cover slideshow-image hidden">
+    </div>
+
+    <div class="absolute inset-0 flex flex-col justify-center items-center text-center z-20">
+        <h1 class="text-4xl font-bold  mb-4 mt-8">Diagnosa Penyakit!</h1>
+
+        <!-- Search bar -->
+        <div class="w-2/3 max-w-lg z-30">
+            <form id="symptom-form" action="{{ url_for('recommendation') }}" method="GET" class="flex flex-col space-y-4">
+                <div class="relative">
+                    <!-- Search bar -->
+                    <input 
+                        type="text" 
+                        id="search-bar" 
+                        placeholder="Pilih gejalamu" 
+                        class="w-full py-3 px-4 border border-purple-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        autocomplete="off"
+                    />
+                    <!-- Dropdown button -->
+                    <button type="button" id="dropdown-btn" class="absolute top-1/2 right-3 transform -translate-y-1/2">
+
+                    </button>
+
+                    <!-- Dropdown with symptoms -->
+                    <div id="dropdown" class="hidden absolute top-full left-0 w-full max-h-36 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 z-10 overflow-auto">
+                        <!-- Dynamically added symptoms will appear here -->
+                    </div>
+                    
+                    <!-- Suggestions list -->
+                    <div id="suggestions" class="hidden absolute top-full left-0 w-full max-h-36 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 z-10 overflow-auto">
+                        <!-- Dynamically added suggestions will appear here -->
+                    </div>
+                </div>
+    
+                <!-- Selected symptoms container -->
+                <div id="selected-symptoms-container" class="flex gap-2 mt-2 max-h-16 overflow-x-auto overflow-y-hidden whitespace-nowrap  p-2 pt-0">
+                    <!-- Dynamically added selected symptoms will appear here -->
+                </div>
+                
+
+    
+                <input type="hidden" name="symptoms" id="selected-symptoms" value="">
+    
+                <!-- Predict Disease button -->
+                <button type="submit" id="predict-btn" disabled class="w-full p-3 rounded-lg bg-gray-600 text-white font-bold transition-colors cursor-not-allowed">
+                    Prediksi Penyakit
+                </button>
+            </form>
+        </div>
+
+        <p class="mt-4 text-lg font-bold text-gray-800">Masukkan setidaknya 5 kata kunci untuk mendiagnosa penyakit anda.</p>
+    </div>
+
+    <!-- Slide Indicators -->
+    <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-30 flex space-x-2">
+        <span class="indicator h-3 w-3 rounded-full bg-white opacity-50 cursor-pointer" data-slide="0"></span>
+        <span class="indicator h-3 w-3 rounded-full bg-white opacity-50 cursor-pointer" data-slide="1"></span>
+        <span class="indicator h-3 w-3 rounded-full bg-white opacity-50 cursor-pointer" data-slide="2"></span>
+    </div>
+    
+</div>
+<div id="loader-container" class="hidden fixed inset-0 bg-gray-100 bg-opacity-75 flex items-center justify-center z-50">
+    <div id="lottie-loader" class="w-32 h-32"></div>
+</div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+
+
+<!-- JavaScript -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const symptomsList = {{ symptoms | tojson }};
+        const searchBar = document.getElementById('search-bar');
+        const suggestions = document.getElementById('suggestions');
+        const dropdown = document.getElementById('dropdown');
+        const dropdownBtn = document.getElementById('dropdown-btn');
+        const selectedSymptomsInput = document.getElementById('selected-symptoms');
+        const selectedSymptomsContainer = document.getElementById('selected-symptoms-container');
+        const predictBtn = document.getElementById('predict-btn');
+        const selectedSymptoms = new Set();
+        const loaderContainer = document.getElementById('loader-container');
+        const lottieLoader = document.getElementById('lottie-loader');
+        // Load Lottie animation
+        lottie.loadAnimation({
+            container: lottieLoader,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            path: "{{ url_for('static', filename='data/loader.json') }}" // Path to Lottie JSON animation
+        });
+        predictBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            
+            if (predictBtn.disabled) {
+                return; 
+            }
+        
+            loaderContainer.classList.remove('hidden');
+        
+            const form = document.getElementById('symptom-form');
+        
+            setTimeout(() => {
+                loaderContainer.classList.add('hidden'); 
+                form.submit(); 
+            }, 5000);
+        });
+        
+
+        // Slideshow function
+        let slideIndex = 0;
+        const slides = document.querySelectorAll('.slideshow-image');
+        const indicators = document.querySelectorAll('.indicator');
+    
+        function showSlides() {
+            slides.forEach((slide, index) => {
+                slide.classList.toggle('hidden', index !== slideIndex);
+            });
+    
+            // Update indicator style
+            indicators.forEach((indicator, index) => {
+                indicator.classList.toggle('bg-purple-600', index === slideIndex); // Change color when active
+                indicator.classList.toggle('opacity-100', index === slideIndex); // Make active indicator opaque
+                indicator.classList.toggle('opacity-50', index !== slideIndex); // Reduce opacity for inactive indicators
+            });
+        }
+    
+        setInterval(() => {
+            slideIndex = (slideIndex + 1) % slides.length;
+            showSlides();
+        }, 3000); // Change image every 3 seconds
+    
+        // Initialize the first slide and indicator
+        showSlides();
+    
+        // Add click event for indicators to change slides manually
+        indicators.forEach((indicator, index) => {
+            indicator.addEventListener('click', () => {
+                slideIndex = index;
+                showSlides(); // Show the corresponding slide when the indicator is clicked
+            });
+        });
+    
+        // Populate dropdown or suggestions with a list of items
+        function populateList(listElement, items, handler) {
+            listElement.innerHTML = '';
+            items.forEach(symptom => {
+                if (!selectedSymptoms.has(symptom)) {
+                    const option = document.createElement('div');
+                    option.textContent = symptom;
+                    option.classList.add('px-4', 'py-2', 'cursor-pointer', 'hover:bg-purple-100');
+                    option.addEventListener('click', () => handler(symptom));
+                    listElement.appendChild(option);
+                }
+            });
+        }
+    
+        // Add symptom to the selected list
+        function addSymptom(symptom) {
+            if (!selectedSymptoms.has(symptom)) {
+                selectedSymptoms.add(symptom);
+                updateSelectedSymptoms();
+            }
+            // Collapse the dropdown after selecting a symptom
+            dropdown.classList.add('hidden');
+            suggestions.classList.add('hidden');
+        }
+    
+        // Update selected symptoms display
+        function updateSelectedSymptoms() {
+            selectedSymptomsContainer.innerHTML = '';
+            selectedSymptoms.forEach(symptom => {
+                const tag = document.createElement('span');
+                tag.classList.add('px-3', 'py-1', 'rounded-lg', 'bg-red-500', 'text-white', 'cursor-pointer', 'flex', 'items-center');
+                tag.textContent = symptom;
+    
+                // Add 'x' button for removal
+                const removeBtn = document.createElement('span');
+                removeBtn.textContent = '✖';
+                removeBtn.classList.add('ml-2', 'cursor-pointer');
+                removeBtn.addEventListener('click', () => {
+                    selectedSymptoms.delete(symptom);
+                    updateSelectedSymptoms();
+                });
+    
+                tag.appendChild(removeBtn);
+                selectedSymptomsContainer.appendChild(tag);
+            });
+    
+            selectedSymptomsInput.value = Array.from(selectedSymptoms).join(',');
+    
+            predictBtn.disabled = selectedSymptoms.size < 5;
+            predictBtn.classList.toggle('bg-[#673AB7]', selectedSymptoms.size >= 5);
+            predictBtn.classList.toggle('bg-gray-600', selectedSymptoms.size < 5);
+            predictBtn.classList.toggle('cursor-not-allowed', selectedSymptoms.size < 5);
+            predictBtn.classList.toggle('cursor-pointer', selectedSymptoms.size >= 5);
+        }
+    
+        // Show dropdown with full list of symptoms when the dropdown button is clicked
+        dropdownBtn.addEventListener('click', () => {
+            if (dropdown.classList.contains('hidden')) {
+                populateList(dropdown, symptomsList, addSymptom);
+            }
+            dropdown.classList.toggle('hidden');
+        });
+    
+        // Show suggestions when typing in the search bar
+        searchBar.addEventListener('input', () => {
+            const query = searchBar.value.toLowerCase();
+            const matches = symptomsList.filter(symptom => symptom.toLowerCase().includes(query));
+            populateList(suggestions, matches, addSymptom);
+            suggestions.classList.toggle('hidden', matches.length === 0);
+        });
+    
+        // Hide dropdown and suggestions when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!dropdown.contains(e.target) && e.target !== dropdownBtn) dropdown.classList.add('hidden');
+            if (!suggestions.contains(e.target) && e.target !== searchBar) suggestions.classList.add('hidden');
+        });
+    });
+    
+</script>
